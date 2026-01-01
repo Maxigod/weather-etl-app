@@ -1,0 +1,2 @@
+CREATE DATABASE weather_dwh;
+GRANT ALL PRIVILEGES ON DATABASE weather_dwh TO airflow;
