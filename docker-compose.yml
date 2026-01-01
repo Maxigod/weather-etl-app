@@ -10,6 +10,7 @@ x-airflow-common:
     AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
     AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
     AIRFLOW__CORE__LOGGING_LEVEL: INFO
+    AIRFLOW__CORE__TEST_CONNECTION: Enabled
     # User-defined DB for the Weather Data
     WEATHER_DWH_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB_TARGET}
   volumes:
@@ -27,7 +28,6 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      # We will create multiple DBs via a script or manual command in Step 2/3
       POSTGRES_DB: ${POSTGRES_DB_METADATA}
     volumes:
       - postgres-db-volume:/var/lib/postgresql/data
@@ -70,6 +70,27 @@ services:
     command: scheduler
     networks:
       - airflow-network
+
+  # NEW SERVICE: Weather API & Frontend Host
+  weather-api:
+    image: python:3.11-slim
+    container_name: weather-viz-api
+    working_dir: /app
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB_TARGET}
+    volumes:
+      - ./api:/app
+      - ./frontend:/app/static
+    command: >
+      sh -c "pip install fastapi uvicorn psycopg2-binary &&
+             uvicorn main:app --host 0.0.0.0 --port 8000"
+    networks:
+      - airflow-network
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 networks:
   airflow-network:
